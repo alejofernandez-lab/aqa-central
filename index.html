@@ -548,7 +548,7 @@ function parseCobOffice(text){
     };
   }).filter(Boolean);
 }
-function parseComodato(text,cartera){const lines=text.replace(/\r\n/g,"\n").replace(/\r/g,"\n").trim().split("\n");if(lines.length<2)return{map:{},clientes:[]};const map={},clientes=[];const cfg={"Buenos Aires":{asesor:0,vendedor:1,modelo:2,nombre:3,id:4,razonSocial:5,fecha:8,localidad:-1,provincia:-1,proxAjuste:10},"Interior":{asesor:0,vendedor:1,modelo:2,nombre:3,id:4,razonSocial:5,fecha:11,localidad:6,provincia:7,proxAjuste:9},"Hielogic":{asesor:0,vendedor:2,modelo:3,nombre:4,id:5,razonSocial:6,fecha:9,localidad:-1,provincia:-1,proxAjuste:11},"AQA Office":{asesor:0,vendedor:1,modelo:2,nombre:3,id:4,razonSocial:5,fecha:11,localidad:-1,provincia:-1,proxAjuste:-1}};const idx=cfg[cartera]||cfg["Buenos Aires"];lines.slice(1).forEach(line=>{const cols=splitLine(line);const asesorAtClte=(cols[0]||"").trim();const vendedor=(cols[1]||"").trim();const modelo=(cols[idx.modelo]||"").trim();const nombre=(cols[idx.nombre]||"").replace(/"/g,"").trim();const idPersat=(cols[idx.id]||"").trim();const razonSocial=idx.razonSocial>=0?(cols[idx.razonSocial]||"").replace(/"/g,"").trim():"";const fechaInstalacion=(cols[idx.fecha]||"").trim();const localidad=idx.localidad>=0?(cols[idx.localidad]||"").trim():"";const provincia=idx.provincia>=0?(cols[idx.provincia]||"").trim():"";const proxAjuste=idx.proxAjuste>=0?(cols[idx.proxAjuste]||"").trim():"";if(!nombre&&!idPersat)return;
+function parseComodato(text,cartera){const lines=text.replace(/\r\n/g,"\n").replace(/\r/g,"\n").trim().split("\n");if(lines.length<2)return{map:{},clientes:[]};const map={},clientes=[];const cfg={"Buenos Aires":{asesor:0,vendedor:1,modelo:2,nombre:3,id:4,razonSocial:5,fecha:8,localidad:-1,provincia:-1,proxAjuste:10},"Interior":{asesor:0,vendedor:1,modelo:2,nombre:3,id:4,razonSocial:5,fecha:11,localidad:6,provincia:7,proxAjuste:9},"Hielogic":{asesor:0,vendedor:2,modelo:3,nombre:4,id:5,razonSocial:6,fecha:9,localidad:-1,provincia:-1,proxAjuste:11},"AQA Office":{asesor:0,vendedor:1,modelo:2,nombre:3,id:4,razonSocial:5,fecha:11,localidad:-1,provincia:-1,proxAjuste:-1}};const idx=cfg[cartera]||cfg["Buenos Aires"];const hdrCom=splitLine(lines[0]).map(h=>h.replace(/"/g,"").trim().toLowerCase());const iFechaHdr=hdrCom.findIndex(h=>h.includes("inicio")&&h.includes("servicio"));const fechaCol=iFechaHdr>=0?iFechaHdr:idx.fecha;lines.slice(1).forEach(line=>{const cols=splitLine(line);const asesorAtClte=(cols[0]||"").trim();const vendedor=(cols[1]||"").trim();const modelo=(cols[idx.modelo]||"").trim();const nombre=(cols[idx.nombre]||"").replace(/"/g,"").trim();const idPersat=(cols[idx.id]||"").trim();const razonSocial=idx.razonSocial>=0?(cols[idx.razonSocial]||"").replace(/"/g,"").trim():"";const fechaInstalacion=(cols[fechaCol]||"").trim();const localidad=idx.localidad>=0?(cols[idx.localidad]||"").trim():"";const provincia=idx.provincia>=0?(cols[idx.provincia]||"").trim():"";const proxAjuste=idx.proxAjuste>=0?(cols[idx.proxAjuste]||"").trim():"";if(!nombre&&!idPersat)return;
   // Se guarda "nombre" en el entry para poder desambiguar más adelante cuándo un mismo ID
   // se reutiliza (con el tiempo) para más de un cliente distinto en la misma hoja.
   const entry={asesorAtClte,vendedor,razonSocial,fechaInstalacion,localidad,provincia,proxAjuste,nombre};
@@ -597,6 +597,7 @@ function parseAjustes(text, idCol, nombreCol, proxCol){
 const safeFetch=url=>fetch(url).then(r=>{if(!r.ok)throw new Error();return r.text();});
 const fmt=n=>n<=0?"Sin deuda":"$"+Math.round(n).toLocaleString("es-AR");
 const sinTilde=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const anio4=y=>{const n=parseInt(y);return isNaN(n)?NaN:(n<100?2000+n:n);};
 const avColor=name=>PAL[(name||"?").split("").reduce((a,c)=>a+c.charCodeAt(0),0)%PAL.length];
 const initials=name=>(name||"?").split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase();
 const numLetras=n=>{if(!n||n===0)return"cero";const M={1:"uno",2:"dos",3:"tres",4:"cuatro",5:"cinco",6:"seis",7:"siete",8:"ocho",9:"nueve",10:"diez",11:"once",12:"doce",13:"trece",14:"catorce",15:"quince",16:"dieciséis",17:"diecisiete",18:"dieciocho",19:"diecinueve",20:"veinte",21:"veintiún",22:"veintidós",23:"veintitrés",24:"veinticuatro",25:"veinticinco",26:"veintiséis",27:"veintisiete",28:"veintiocho",29:"veintinueve",30:"treinta",40:"cuarenta",50:"cincuenta",60:"sesenta",70:"setenta",80:"ochenta",90:"noventa"};if(n<=29)return M[n]||"";if(n<100){const d=Math.floor(n/10)*10,u=n%10;return u===0?M[d]:M[d]+" y "+M[u];}if(n===100)return"cien";if(n<200)return"ciento "+numLetras(n-100);const C={200:"doscientos",300:"trescientos",400:"cuatrocientos",500:"quinientos",600:"seiscientos",700:"setecientos",800:"ochocientos",900:"novecientos"};const cv=Math.floor(n/100)*100,r=n%100;if(n<1000)return r===0?C[cv]:C[cv]+" "+numLetras(r);const m2=Math.floor(n/1000),r2=n%1000;const ms=m2===1?"mil":numLetras(m2)+" mil";return r2===0?ms:ms+" "+numLetras(r2);};
@@ -903,7 +904,7 @@ function generarDOCX(f,tipo){
 // ── UI Components ─────────────────────────────────────────────────
 function Badge({estado}){const M={habilitado:{bg:"#EAF3DE",c:"#27500A",t:"Habilitado"},inhabilitado:{bg:"#FCEBEB",c:"#791F1F",t:"Inhabilitado"},pendiente:{bg:"#FAEEDA",c:"#633806",t:"Fc. Pendientes"}};const s=M[estado]||M.habilitado;return <span style={{background:s.bg,color:s.c,fontSize:11,padding:"2px 8px",borderRadius:6,fontWeight:500}}>{s.t}</span>;}
 function TabBar({tabs,active,onChange,color="#1F3864"}){return(<div style={{display:"flex",gap:2,borderBottom:"1px solid #dce6f5",marginBottom:12,overflowX:"auto"}}>{tabs.map(t=>(<button key={t} onClick={()=>onChange(t)} style={{background:"transparent",border:"none",borderBottom:active===t?`2px solid ${color}`:"2px solid transparent",padding:"7px 12px",fontSize:12,fontWeight:active===t?500:400,color:active===t?color:"#6b7a99",cursor:"pointer",marginBottom:-1,whiteSpace:"nowrap"}}>{t}</button>))}</div>);}
-function GenericTable({data,headerBg="#1F3864"}){const[sortCol,setSortCol]=useState(null);const[sortDir,setSortDir]=useState("asc");if(!data||!data.headers||data.headers.length===0)return <div style={{padding:"1rem",textAlign:"center",color:"#6b7a99",fontSize:13}}>Sin datos</div>;const handleSort=col=>{if(sortCol===col)setSortDir(d=>d==="asc"?"desc":"asc");else{setSortCol(col);setSortDir("asc");}};const parseFechaGT=(s)=>{if(!s)return null;const p=s.replace(/-/g,"/").split("/");if(p.length===3&&p[2].length===4){const[d,m,y]=p;const t=new Date(+y,+m-1,+d).getTime();if(!isNaN(t))return t;}return null;};const sorted=useMemo(()=>{if(!sortCol)return data.rows;return[...data.rows].sort((a,b)=>{const va=(a[sortCol]||""),vb=(b[sortCol]||"");const fa=parseFechaGT(va),fb=parseFechaGT(vb);if(fa!==null||fb!==null){const ra=fa??-Infinity,rb=fb??-Infinity;return sortDir==="asc"?ra-rb:rb-ra;}const na=parseFloat(va.replace(/[$.]/g,"").replace(",",".")),nb=parseFloat(vb.replace(/[$.]/g,"").replace(",","."));if(!isNaN(na)&&!isNaN(nb))return sortDir==="asc"?na-nb:nb-na;return sortDir==="asc"?va.toLowerCase().localeCompare(vb.toLowerCase(),"es"):vb.toLowerCase().localeCompare(va.toLowerCase(),"es");}); },[data.rows,sortCol,sortDir]);return(<div style={{overflowX:"auto",borderRadius:10,border:"1px solid #dce6f5"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}><thead><tr>{data.headers.map(h=>(<th key={h} onClick={()=>handleSort(h)} style={{background:headerBg,color:"white",padding:"9px 12px",textAlign:"left",fontWeight:500,fontSize:11,whiteSpace:"nowrap",cursor:"pointer",userSelect:"none"}}>{h} {sortCol===h?(sortDir==="asc"?"↑":"↓"):"↕"}</th>))}</tr></thead><tbody>{sorted.map((row,i)=>(<tr key={i} style={{background:i%2===0?"#fff":"#f4f7fb"}}>{data.headers.map(h=><td key={h} style={{padding:"8px 12px",borderBottom:"1px solid #dce6f5",whiteSpace:"nowrap",maxWidth:220,overflow:"hidden",textOverflow:"ellipsis"}}>{row[h]||"—"}</td>)}</tr>))}</tbody></table></div>);}
+function GenericTable({data,headerBg="#1F3864"}){const[sortCol,setSortCol]=useState(null);const[sortDir,setSortDir]=useState("asc");if(!data||!data.headers||data.headers.length===0)return <div style={{padding:"1rem",textAlign:"center",color:"#6b7a99",fontSize:13}}>Sin datos</div>;const handleSort=col=>{if(sortCol===col)setSortDir(d=>d==="asc"?"desc":"asc");else{setSortCol(col);setSortDir("asc");}};const parseFechaGT=(s)=>{if(!s)return null;const p=s.replace(/-/g,"/").split("/");if(p.length===3&&(p[2].length===4||p[2].length===2)){const[d,m,y]=p;const t=new Date(anio4(y),+m-1,+d).getTime();if(!isNaN(t))return t;}return null;};const sorted=useMemo(()=>{if(!sortCol)return data.rows;return[...data.rows].sort((a,b)=>{const va=(a[sortCol]||""),vb=(b[sortCol]||"");const fa=parseFechaGT(va),fb=parseFechaGT(vb);if(fa!==null||fb!==null){const ra=fa??-Infinity,rb=fb??-Infinity;return sortDir==="asc"?ra-rb:rb-ra;}const na=parseFloat(va.replace(/[$.]/g,"").replace(",",".")),nb=parseFloat(vb.replace(/[$.]/g,"").replace(",","."));if(!isNaN(na)&&!isNaN(nb))return sortDir==="asc"?na-nb:nb-na;return sortDir==="asc"?va.toLowerCase().localeCompare(vb.toLowerCase(),"es"):vb.toLowerCase().localeCompare(va.toLowerCase(),"es");}); },[data.rows,sortCol,sortDir]);return(<div style={{overflowX:"auto",borderRadius:10,border:"1px solid #dce6f5"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}><thead><tr>{data.headers.map(h=>(<th key={h} onClick={()=>handleSort(h)} style={{background:headerBg,color:"white",padding:"9px 12px",textAlign:"left",fontWeight:500,fontSize:11,whiteSpace:"nowrap",cursor:"pointer",userSelect:"none"}}>{h} {sortCol===h?(sortDir==="asc"?"↑":"↓"):"↕"}</th>))}</tr></thead><tbody>{sorted.map((row,i)=>(<tr key={i} style={{background:i%2===0?"#fff":"#f4f7fb"}}>{data.headers.map(h=><td key={h} style={{padding:"8px 12px",borderBottom:"1px solid #dce6f5",whiteSpace:"nowrap",maxWidth:220,overflow:"hidden",textOverflow:"ellipsis"}}>{row[h]||"—"}</td>)}</tr>))}</tbody></table></div>);}
 function ScoreTable({data}){const pn=s=>{const m=String(s||"").match(/\d+/);return m?parseInt(m[0]):0;};return(<div style={{overflowX:"auto",borderRadius:10,border:"1px solid #dce6f5"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}><thead><tr>{(data.headers||[]).map(h=><th key={h} style={{background:"#1a5c3a",color:"white",padding:"9px 12px",textAlign:"left",fontWeight:500,fontSize:11,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead><tbody>{(data.rows||[]).map((row,i)=>{const ok=pn(row["SCORE"])>=600||pn(row["FIRMANTE"])>=600;return(<tr key={i} style={{background:ok?"#f0faf0":"#fff7ee"}}><td style={{padding:"8px 12px",borderBottom:"1px solid #dce6f5",fontWeight:500}}><div style={{display:"flex",alignItems:"center",gap:6}}><div style={{width:8,height:8,borderRadius:"50%",background:ok?"#2e9e4f":"#d97706",flexShrink:0}}/>{row["CLIENTE"]||"—"}</div></td><td style={{padding:"8px 12px",borderBottom:"1px solid #dce6f5",textAlign:"center",fontWeight:600,color:pn(row["SCORE"])>=600?"#1a5c3a":"#c05a00"}}>{row["SCORE"]||"—"}</td><td style={{padding:"8px 12px",borderBottom:"1px solid #dce6f5",textAlign:"center",fontWeight:600,color:pn(row["FIRMANTE"])>=600?"#1a5c3a":"#c05a00"}}>{row["FIRMANTE"]||"—"}</td><td style={{padding:"8px 12px",borderBottom:"1px solid #dce6f5",color:"#6b7a99",maxWidth:260,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{row["COMENTARIOS"]||"—"}</td></tr>);})}</tbody></table></div>);}
 function ModalLista({titulo,items,onSelect,onClose}){return(<div className="overlay" onClick={e=>{if(e.target.className==="overlay")onClose();}}><div className="modal"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}><p style={{fontSize:15,fontWeight:600}}>{titulo}</p><button onClick={onClose} style={{background:"none",border:"none",fontSize:18,cursor:"pointer",color:"#6b7a99"}}>✕</button></div><div style={{display:"flex",flexDirection:"column",gap:6}}>{items.map(v=><button key={v} onClick={()=>{onSelect(v);onClose();}} style={{background:"#f4f7fb",border:"1px solid #dce6f5",borderRadius:8,padding:"10px 14px",fontSize:13,cursor:"pointer",textAlign:"left",color:"#1a2340"}}>{v}</button>)}</div></div></div>);}
 
@@ -1879,7 +1880,7 @@ function Resumen({clientes,cierres,desins,asesorOverride={},bajas=[]}){
     if(!s)return false;
     const p=s.replace(/-/g,"/").split("/");
     if(p.length<3)return false;
-    return parseInt(p[1])===mes+1&&parseInt(p[2])===ano;
+    return parseInt(p[1])===mes+1&&anio4(p[2])===ano;
   };
   // Altas del mes: Inicio de Servicio en el mes corriente (hoja Instalaciones Pendientes = clientes recientes)
   // Usamos fechaInstalacion que viene del comodato (columna "Inicio de Servicio")
@@ -2105,11 +2106,11 @@ function Resumen({clientes,cierres,desins,asesorOverride={},bajas=[]}){
                     if(i>mesActual)return null;
                     const altasR=clientesFiltrados.filter(c=>{
                       const p=(c.fechaInstalacion||"").replace(/-/g,"/").split("/");
-                      return p.length>=3&&parseInt(p[1])===i+1&&parseInt(p[2])===2026;
+                      return p.length>=3&&parseInt(p[1])===i+1&&anio4(p[2])===2026;
                     }).length;
                     const bajasR=desinsFiltradas.filter(d=>{
                       const p=(d.fechaDesins||"").replace(/-/g,"/").split("/");
-                      return p.length>=3&&parseInt(p[1])===i+1&&parseInt(p[2])===2026;
+                      return p.length>=3&&parseInt(p[1])===i+1&&anio4(p[2])===2026;
                     }).length;
                     return tipo==="Altas"?altasR:tipo==="Bajas"?bajasR:altasR-bajasR;
                   });
@@ -2234,13 +2235,13 @@ function Resumen({clientes,cierres,desins,asesorOverride={},bajas=[]}){
             if(!c.fechaInstalacion)return false;
             const p=c.fechaInstalacion.replace(/-/g,"/").split("/");
             if(p.length<3)return false;
-            return parseInt(p[1])===mes+1&&parseInt(p[2])===anio;
+            return parseInt(p[1])===mes+1&&anio4(p[2])===anio;
           }).length;
           const bajas=(desinsFiltradas||[]).filter(dd=>{
             if(!dd.fechaDesins)return false;
             const p=dd.fechaDesins.replace(/-/g,"/").split("/");
             if(p.length<3)return false;
-            return parseInt(p[1])===mes+1&&parseInt(p[2])===anio;
+            return parseInt(p[1])===mes+1&&anio4(p[2])===anio;
           }).length;
           mesesData.push({label,altas,bajas,netos:altas-bajas,mes,anio});
         }
@@ -2289,7 +2290,7 @@ function Resumen({clientes,cierres,desins,asesorOverride={},bajas=[]}){
         const bajasMes=bajasUnidad.filter(b=>{
           if(!b.fecha)return false;
           const p=b.fecha.split("/");
-          return p.length>=3&&parseInt(p[1])===mesActual+1&&parseInt(p[2])===anoActual;
+          return p.length>=3&&parseInt(p[1])===mesActual+1&&anio4(p[2])===anoActual;
         });
         const total=bajasMes.length;
         if(total===0)return null;
@@ -2777,7 +2778,7 @@ function App(){
     const p=s.replace(/-/g,"/").split("/");
     if(p.length<3)return 0;
     const[d,m,y]=p;
-    return new Date(+y,+m-1,+d).getTime()||0;
+    return new Date(anio4(y),+m-1,+d).getTime()||0;
   };
   const sortClientes=(arr,sortKey)=>{
     const ESTADO_ORD={"inhabilitado":0,"pendiente":1,"habilitado":2};
