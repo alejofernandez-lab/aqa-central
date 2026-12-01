@@ -1862,6 +1862,27 @@ function Resumen({clientes,cierres,desins,asesorOverride={},bajas=[]}){
   const carteras=unidad==="AQA"?CARTERAS_AQA:unidad==="Hielogic"?CARTERAS_HIELOGIC:CARTERAS_OFFICE;
   const modelosUnidad=unidad==="AQA"?MODELOS_AQA:unidad==="Hielogic"?MODELOS_HIELOGIC:MODELOS_OFFICE;
   const clientesFiltrados=useMemo(()=>clientes.filter(c=>carteras.includes(c.cartera)),[clientes,unidad]);
+  // Máquinas vendidas (hojas Venta): se cuentan filas con Modelo y Nombre cargados, excluyendo "NO ENTREGADO"
+  const[ventaCnt,setVentaCnt]=useState({ba:0,int:0,off:0,altaBa:0,altaInt:0,altaOff:0});
+  useEffect(()=>{
+    const contar=txt=>{
+      const d=parseCSVText(txt);if(!d.headers||!d.headers.length)return 0;
+      const hn=d.headers.map(h=>sinTilde(String(h||"").toLowerCase().trim()));
+      const iMod=hn.findIndex(h=>h==="modelo");
+      const iNom=hn.findIndex(h=>h.startsWith("nombre de fantas"));
+      const iEst=hn.findIndex(h=>h==="estado");
+      const iFec=hn.findIndex(h=>h.startsWith("fecha inst")||h==="entrega");
+      const g=(r,i)=>i<0?"":String(r[d.headers[i]]||"").trim();
+      const ano=new Date().getFullYear();
+      const ok=d.rows.filter(r=>g(r,iMod)&&(iNom<0||g(r,iNom))&&sinTilde(g(r,iEst).toLowerCase())!=="no entregado");
+      const altas=ok.filter(r=>{const f=g(r,iFec);if(!f)return false;const q=f.replace(/-/g,"/").split("/");return q.length>=3&&anio4(q[2])===ano;}).length;
+      return{n:ok.length,altas};
+    };
+    const cargar=k=>safeFetch(URLS[k]).then(contar).catch(()=>({n:0,altas:0}));
+    Promise.all([cargar("baVenta"),cargar("intVenta"),cargar("offVenta")]).then(([ba,int,off])=>setVentaCnt({ba:ba.n,int:int.n,off:off.n,altaBa:ba.altas,altaInt:int.altas,altaOff:off.altas}));
+  },[]);
+  const maquinasVenta=unidad==="AQA"?ventaCnt.ba+ventaCnt.int:unidad==="Office"?ventaCnt.off:0;
+  const altasVentaAnio=unidad==="AQA"?ventaCnt.altaBa+ventaCnt.altaInt:unidad==="Office"?ventaCnt.altaOff:0;
   const desinsFiltradas=useMemo(()=>(desins||[]).filter(d=>{
     if(unidad==="AQA")return d.cartera==="Buenos Aires"||d.cartera==="Interior"||!d.cartera;
     if(unidad==="Hielogic")return d.cartera==="Hielogic";
@@ -1887,12 +1908,18 @@ function Resumen({clientes,cierres,desins,asesorOverride={},bajas=[]}){
   const instMes=useMemo(()=>clientesFiltrados.filter(c=>parseFechaMes(c.fechaInstalacion,mesActual,anoActual)).length,[clientes,mesActual,anoActual]);
   // Bajas del mes: desde desinstalaciones con fecha del mes corriente (ya filtradas por cartera/unidad)
   const bajasMes=useMemo(()=>desinsFiltradas.filter(d=>parseFechaMes(d.fechaDesins,mesActual,anoActual)).length,[desinsFiltradas,mesActual,anoActual]);
+  // Crecimiento interanual de máquinas: base al 1/1 = máquinas hoy − altas del año + bajas del año
+  const altasAnio=useMemo(()=>clientesFiltrados.filter(c=>{const q=String(c.fechaInstalacion||"").replace(/-/g,"/").split("/");return q.length>=3&&anio4(q[2])===anoActual;}).length+altasVentaAnio,[clientesFiltrados,altasVentaAnio,anoActual]);
+  const bajasAnio=useMemo(()=>desinsFiltradas.filter(d=>{const q=String(d.fechaDesins||"").replace(/-/g,"/").split("/");return q.length>=3&&anio4(q[2])===anoActual;}).length,[desinsFiltradas,anoActual]);
 
   // Cartera general
   const habilitados=useMemo(()=>clientesFiltrados.filter(c=>c.estado==="habilitado").length,[clientesFiltrados]);
   const pendientes=useMemo(()=>clientesFiltrados.filter(c=>c.estado==="pendiente").length,[clientesFiltrados]);
   const inhabilitados=useMemo(()=>clientesFiltrados.filter(c=>c.estado==="inhabilitado").length,[clientesFiltrados]);
   const totalClientes=clientesFiltrados.length;
+  const maquinasTotales=clientesFiltrados.length+maquinasVenta;
+  const maquinasInicioAnio=maquinasTotales-altasAnio+bajasAnio;
+  const crecInteranual=maquinasInicioAnio>0?(maquinasTotales-maquinasInicioAnio)/maquinasInicioAnio*100:0;
 
   // Deuda total — deduplicada: para Office agrupa por monto+asesor, para otros por nombre
   const deudaTotal=useMemo(()=>{
@@ -2034,8 +2061,9 @@ function Resumen({clientes,cierres,desins,asesorOverride={},bajas=[]}){
       {secTitle("Estado general de la flota","🏢")}
       <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:16}}>
         <StatCard label="Clientes totales" value={totalClientes.toLocaleString("es-AR")} icon="📋" color="#1F3864"/>
+        <StatCard label="Máquinas totales" value={maquinasTotales.toLocaleString("es-AR")} sub={maquinasVenta>0?`${clientesFiltrados.length.toLocaleString("es-AR")} comodato + ${maquinasVenta.toLocaleString("es-AR")} venta`:"comodato"} icon="🧊" color="#1a5c3a"/>
         <StatCard label="Habilitados" value={habilitados.toLocaleString("es-AR")} icon="✅" color="#27ae60"/>
-        <StatCard label="Fc. Pendientes" value={pendientes.toLocaleString("es-AR")} icon="⏳" color="#d35400"/>
+        <StatCard label={`Crecimiento interanual ${anoActual}`} value={`${crecInteranual>=0?"+":""}${crecInteranual.toFixed(1).replace(".",",")}%`} sub={`${maquinasInicioAnio.toLocaleString("es-AR")} al 1/1 → ${maquinasTotales.toLocaleString("es-AR")} al 31/12`} icon="📈" color={crecInteranual>=0?"#27ae60":"#e74c3c"}/>
         <StatCard label="Inhabilitados" value={inhabilitados.toLocaleString("es-AR")} icon="🚫" color="#e74c3c"/>
         <StatCard label="Deuda total" value={fmt(deudaTotal)} icon="💰" color="#8a3a00"/>
       </div>
