@@ -1917,6 +1917,8 @@ function Resumen({clientes,cierres,desins,asesorOverride={},bajas=[]}){
   const pendientes=useMemo(()=>clientesFiltrados.filter(c=>c.estado==="pendiente").length,[clientesFiltrados]);
   const inhabilitados=useMemo(()=>clientesFiltrados.filter(c=>c.estado==="inhabilitado").length,[clientesFiltrados]);
   const totalClientes=clientesFiltrados.length;
+  // Clientes únicos (no máquinas): Office agrupa por Razón Social/grupo, el resto por nombre exacto; se cuenta por cartera
+  const clientesUnicos=useMemo(()=>new Set(clientesFiltrados.map(c=>c.cartera+"|"+(c.cartera==="AQA Office"?"r:"+(c.grupoId||c.razonSocial||c.nombre||""):"n:"+(c.nombre||"")).toLowerCase().trim())).size,[clientesFiltrados]);
   const maquinasTotales=clientesFiltrados.length+maquinasVenta;
   const maquinasInicioAnio=maquinasTotales-altasAnio+bajasAnio;
   const crecInteranual=maquinasInicioAnio>0?(maquinasTotales-maquinasInicioAnio)/maquinasInicioAnio*100:0;
@@ -2060,7 +2062,7 @@ function Resumen({clientes,cierres,desins,asesorOverride={},bajas=[]}){
       {/* ── ESTADO GENERAL ─────────────────────── */}
       {secTitle("Estado general de la flota","🏢")}
       <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:16}}>
-        <StatCard label="Clientes totales" value={totalClientes.toLocaleString("es-AR")} icon="📋" color="#1F3864"/>
+        <StatCard label="Clientes totales" value={clientesUnicos.toLocaleString("es-AR")} icon="📋" color="#1F3864"/>
         <StatCard label="Máquinas totales" value={maquinasTotales.toLocaleString("es-AR")} sub={maquinasVenta>0?`${clientesFiltrados.length.toLocaleString("es-AR")} comodato + ${maquinasVenta.toLocaleString("es-AR")} venta`:"comodato"} icon="🧊" color="#1a5c3a"/>
         <StatCard label="Habilitados" value={habilitados.toLocaleString("es-AR")} icon="✅" color="#27ae60"/>
         <StatCard label={`Crecimiento interanual ${anoActual}`} value={`${crecInteranual>=0?"+":""}${crecInteranual.toFixed(1).replace(".",",")}%`} sub={`${maquinasInicioAnio.toLocaleString("es-AR")} al 1/1 → ${maquinasTotales.toLocaleString("es-AR")} al 31/12`} icon="📈" color={crecInteranual>=0?"#27ae60":"#e74c3c"}/>
