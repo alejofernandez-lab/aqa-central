@@ -2710,7 +2710,14 @@ function App(){
     // con formato levemente distinto entre Cobranzas y Comodato (ej. "107-a-2" vs "107-A-2"),
     // y comparar como texto exacto dejaba pasar duplicados con abono en $0 (Comodato no trae abono).
     const cobIds=new Set(cobClientes.map(c=>normId(c.id)));
-    const soloComodato=[...r1.clientes,...r2.clientes,...r3.clientes].filter(c=>!cobIds.has(normId(c.id))&&c.cartera!=="AQA Office").map(c=>({...c,proxAjuste:ajusteMap[c.id]||ajusteMap[String(parseInt(c.id)||0)]||ajusteMap[c.nombre?.toLowerCase()]||c.proxAjuste||""}));
+    // ID reutilizado: si el mismo ID aparece más de una vez en el Comodato de una cartera (ej. KANSAS Acassuso
+    // y KANSAS Pilar con el mismo número) y Cobranzas solo tiene a UNO de ellos, el otro no puede descartarse
+    // por "ya está en Cobranzas": se agrega igual como cliente solo-comodato (si el nombre no coincide).
+    const comodatoTodos=[...r1.clientes,...r2.clientes,...r3.clientes];
+    const idRepetido={};comodatoTodos.forEach(c=>{const k=c.cartera+"|"+normId(c.id);idRepetido[k]=(idRepetido[k]||0)+1;});
+    const nombresCoinciden=(x,y)=>{const a=normNombreComp(x),b=normNombreComp(y);if(!a||!b)return false;if(a===b)return true;const pa=new Set(a.split(" ").filter(Boolean)),pb=new Set(b.split(" ").filter(Boolean));const[c1,l1]=pa.size<=pb.size?[pa,pb]:[pb,pa];return[...c1].every(w=>l1.has(w));};
+    const idReusadoSinCob=c=>idRepetido[c.cartera+"|"+normId(c.id)]>1&&!cobClientes.some(x=>x.cartera===c.cartera&&normId(x.id)===normId(c.id)&&nombresCoinciden(x.nombre,c.nombre));
+    const soloComodato=comodatoTodos.filter(c=>(!cobIds.has(normId(c.id))||idReusadoSinCob(c))&&c.cartera!=="AQA Office").map(c=>({...c,proxAjuste:ajusteMap[c.id]||ajusteMap[String(parseInt(c.id)||0)]||ajusteMap[c.nombre?.toLowerCase()]||c.proxAjuste||""}));
     // Reconciliar Office contra la hoja general de Cobranzas/Inhabilitaciones: el mismo ID de
     // Persat puede aparecer ahí también (mal etiquetado con otra cartera, ej. "Buenos Aires")
     // aunque el cliente real sea de Office. La cartera/modelo de Office manda (es el maestro),
